@@ -16,6 +16,9 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Prepare reports directory
+        run: mkdir -p reports
+
       - name: Generate CycloneDX SBOM
         uses: anchore/sbom-action@v0
         with:
