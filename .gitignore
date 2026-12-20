@@ -1,0 +1,29 @@
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node.js
+node_modules/
+
+# .NET
+bin/
+obj/
+
+# Development tools
+.vscode/
+.idea/
+
+# Logs
+*.log
