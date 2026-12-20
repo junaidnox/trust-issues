@@ -1,0 +1,59 @@
+name: TrustIssues Security Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security-evidence:
+    name: SBOM, vulnerability scan and policy checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: application
+          format: cyclonedx-json
+          output-file: reports/trustissues-sbom.cdx.json
+          artifact-name: trustissues-sbom.cdx.json
+
+      - name: Scan source with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: application
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Validate Kyverno policy documents
+        run: |
+          python -m pip install --quiet pyyaml
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+          required = {
+              'security/policies/require-nonroot.yaml',
+              'security/policies/require-signed-images.yaml',
+          }
+          for name in required:
+              docs = list(yaml.safe_load_all(Path(name).read_text()))
+              assert docs and docs[0]['kind'] == 'ClusterPolicy', name
+              assert docs[0]['spec']['validationFailureAction'] == 'Enforce', name
+              print(f'validated {name}')
+          PY
+
+      - name: Upload security evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: trustissues-security-evidence
+          path: reports/trustissues-sbom.cdx.json
+          if-no-files-found: error
