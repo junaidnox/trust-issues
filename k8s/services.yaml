@@ -24,9 +24,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: db
         image: postgres:15-alpine
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 50m
@@ -77,9 +87,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: redis
         image: redis:alpine
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 25m
@@ -123,9 +143,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: vote
         image: HUBNAME/trustissues-vote:BUILDTAG
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 100m
@@ -166,9 +196,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: worker
         image: HUBNAME/trustissues-worker:BUILDTAG
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 50m
@@ -208,9 +248,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: result
         image: HUBNAME/trustissues-result:BUILDTAG
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 50m
@@ -254,9 +304,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: exporter
         image: python:3.11-slim
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 20m
@@ -311,9 +371,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: prometheus
         image: prom/prometheus:v3.5.0
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 50m
@@ -364,9 +434,19 @@ spec:
     metadata:
       labels: *id001
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: grafana
         image: grafana/grafana:11.6.5
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
         resources:
           requests:
             cpu: 50m
