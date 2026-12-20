@@ -101,7 +101,7 @@ Jenkins already occupied port 8080. In a separate Compose file, I mapped the vot
 | Check | Observation |
 | --- | --- |
 | Container status | All five services were running. Vote, Redis and PostgreSQL reported healthy. |
-| Storage | Compose created the db-data volume. Persistence across restarts still needs testing. |
+| Storage | Compose created the db-data volume. Vote totals survived container replacement. |
 | Results page | The page displayed **No votes yet**. The equal split is the default display before the first vote. |
 
 ![Compose status showing five running services and local port mappings](https://github.com/user-attachments/assets/a9997b25-995e-4758-9fac-3912af355630)
@@ -113,7 +113,32 @@ Jenkins already occupied port 8080. In a separate Compose file, I mapped the vot
 
 </details>
 
-**Next check:** Cast one vote in an empty poll and verify that the results page shows one vote and 100% for the selected option.
+### Manual voting test
+
+The first browser session selected Cats. The dashboard showed 100% Cats. A second session in Chrome Incognito selected Dogs. The dashboard then showed **2 votes** split equally. The count distinguishes this result from the empty dashboard, which also displayed 50/50.
+
+| Selection | Dashboard |
+| --- | --- |
+| ![Cats selected](https://github.com/user-attachments/assets/72f19012-85ae-4d0d-9c46-9f35bfc4d8ef) | ![Cats 100%, Dogs 0%](https://github.com/user-attachments/assets/306eb4f6-7966-4d80-8824-ad65c02d8a61) |
+| ![Dogs selected in Incognito](https://github.com/user-attachments/assets/fce51b45-2438-49b0-8219-dec0e69c5f82) | ![Two votes split equally](https://github.com/user-attachments/assets/ded81ca7-01d3-4d8c-bc6d-6cdd3572e24d) |
+
+### Did both votes survive container replacement?
+
+**Yes.** I queried PostgreSQL, removed all five containers and both networks with Compose, kept the named volume, then recreated the services on the same EC2 host. The new PostgreSQL container reused the existing data.
+
+| PostgreSQL vote code | Before removal | After recreation |
+| --- | ---: | ---: |
+| a | 1 | 1 |
+| b | 1 | 1 |
+| **Total** | **2** | **2** |
+
+The same query ran before and after the test.
+
+```sql
+SELECT vote, COUNT(*) FROM votes GROUP BY vote;
+```
+
+The check verified vote totals across container replacement. It did not test recovery from disk loss or uninterrupted availability. The application was offline during recreation.
 
 ## 05 · Planned application pipeline
 
