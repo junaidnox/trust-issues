@@ -37,3 +37,12 @@ After reconnecting to EC2, `sudo docker images` listed `hello-world:latest`. Bot
 | `readlink -f $(which java)` | `/usr/lib/jvm/java-21-openjdk-amd64/bin/java` |
 
 The runtime and compiler match. Jenkins installation is the next step.
+
+
+## 03 · Jenkins and Docker
+
+Jenkins 2.580.3 started on EC2. The first Docker check under the Jenkins account returned a permission error on /var/run/docker.sock. Only the client version appeared.
+
+Adding the Jenkins account to the docker group and restarting Jenkins resolved the error. Running `sudo -u jenkins docker version` then returned version 29.1.3 for both client and server. This group grants root-equivalent host access, so this lab runner should only execute trusted jobs.
+
+**Environment test** — Jenkins recorded build #1 as successful in 4.2 seconds. This was a manual environment check. GitHub-triggered application builds remain unverified.
