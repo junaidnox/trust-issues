@@ -4,6 +4,21 @@
 
 [See the experiment](#the-5050-trap) · [Follow a vote](#follow-a-vote) · [Run the lab](#run-the-lab) · [Inspect the pipeline](#what-jenkins-verified) · [View the roadmap](#next-experiments)
 
+
+
+## Delivery map
+
+| Track | Current state | Evidence |
+| --- | --- | --- |
+| Application | Complete | Five Compose services and persistent vote recovery were verified on EC2. |
+| CI quality gate | Complete | Jenkins build #5 passed 12 tests with zero failures. |
+| Container build | Complete | Jenkins Buildx run #4 built Vote, Result and Worker images from one commit. |
+| Supply-chain controls | Implemented | SBOM, Trivy, Cosign and GHCR release workflows are in .github/workflows. |
+| Kubernetes admission | Implemented | Kyverno policies enforce non-root workloads and signed images in security/policies. |
+| Kubernetes and Grafana run | Pending evidence | The manifests and lab scripts are ready, but the EC2 browser session and hosted runner must be available for a measured run. |
+
+Start with [security controls](security/README.md), [Kyverno policies](security/policies/), [Kubernetes manifests](k8s/), and the [lab runbook](LAB.md).
+
 ## Five containers disappeared. Did the votes survive?
 
 **Both votes survived.** I removed the entire running application on one EC2 server, kept its database volume, and brought the five services back. PostgreSQL returned the same counts. The application went offline during the test.
