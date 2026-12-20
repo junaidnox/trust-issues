@@ -1,2 +1,5 @@
-# CloudGuard-DevSecOps
-A security-focused CI/CD platform on AWS integrating Jenkins, Docker, Kubernetes, software supply chain security, policy enforcement, automated testing and observability.
+# TrustIssues
+
+> Because production has trust issues.
+
+A cloud security project exploring secure software delivery, container authenticity, Kubernetes policy enforcement, and application reliability on AWS.
