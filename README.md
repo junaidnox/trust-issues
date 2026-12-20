@@ -126,6 +126,19 @@ Jenkins used port 8080. I moved the voting and results pages to ports 5000 and 5
 
 </details>
 
+## Can the browser tell zero votes from a tie?
+
+**Jenkins #5 · 12 passed · 0 failed · 0 skipped** · [Tested commit](https://github.com/junaidnox/trust-issues/commit/8ea4b23ef5f343a6f9b2c1742a58fe9516058bc3) · [Lab guide](LAB.md)
+
+Both screens show 50% for Cats. Only the count tells us whether anyone voted. [Selenium](tests/test_ui.py) checked the count and percentage together in an isolated stack.
+
+| Empty poll | First vote | Second voter |
+| --- | --- | --- |
+| ![Empty poll](docs/build-5/empty.png) | ![One Cat vote](docs/build-5/a.png) | ![Two votes tied](docs/build-5/b.png) |
+| 0 votes, 50% Cats | 1 vote, 100% Cats | 2 votes, 50% Cats |
+
+Ten unit tests covered Python, JavaScript and C#. The [Worker integration test](tests/test_worker.py) changed one voter's choice through Redis and checked the saved row in PostgreSQL. The browser test then exercised the full application. This manual run skipped publication, deployment and cluster cleanup.
+
 ## What Jenkins verified
 
 | Job | How it started | Evidence |
