@@ -10,7 +10,7 @@
 
 | Application | Storage | Automation |
 | :--- | :--- | :--- |
-| **5 services** running on EC2 | **2 of 2 votes** retained | **3 Dockerfiles** found by Jenkins |
+| **5 services** running on EC2 | **2 of 2 votes** retained | **3 images** built by Jenkins |
 | [Compose configuration](application/docker-compose.yml) | [Database check](#replace-the-containers-keep-the-votes) | [Jenkinsfile](Jenkinsfile) |
 
 ## The 50/50 trap
@@ -132,24 +132,34 @@ Jenkins used port 8080. I moved the voting and results pages to ports 5000 and 5
 | --- | --- | --- |
 | `TrustIssues-Environment-Test` | Manual | Build #1 ran the Docker sample container in a **4.2-second** job. |
 | `TrustIssues-CICD` | Manual | Jenkins fetched [revision c5af5db](https://github.com/junaidnox/trust-issues/commit/c5af5db4a743b1fc11820790f24b2eb3f7104042) from `origin/main` and found the Vote, Worker and Result Dockerfiles. |
+| `TrustIssues-CICD` #4 | Manual | Built and inspected three local images at [9cb71b689a16](https://github.com/junaidnox/trust-issues/commit/9cb71b689a16). |
 
-The application deployment above used Compose manually. The Jenkins checkout verifies the source layout. The next milestone is an automatic build from a GitHub push.
+### Why the Worker failed on the first attempt
+
+The legacy builder left the Worker platform argument empty. After installing Docker Buildx, I reran the pipeline. All three images share the same source tag. The local IDs below identify the outputs on this EC2 instance.
+
+| Vote | Result | Worker |
+| --- | --- | --- |
+| `7dca61d89dcc` | `8fb01a6eea56` | `ad9a6f9e7345` |
+
+Compose deployment was manual. Publishing these images is still pending.
 
 ```mermaid
 flowchart TD
-    A[GitHub push] -. Delivery pending .-> B[Smee relay]
-    B -. Forwarding configured .-> C[Jenkins webhook]
-    C -. Trigger pending .-> D[Checkout job]
+    A[GitHub push] -->|HTTP 200| B[Smee relay]
+    B -. HTTP 405 .-> C[Jenkins webhook]
+    C -. Trigger pending .-> D[Build job]
     M[Manual start] --> D
     D --> E[Read main and record revision]
     E --> F[Check three Dockerfiles]
+    F --> G[Build and inspect three images]
     classDef pass fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef wait fill:#fef3c7,stroke:#b45309,color:#78350f
-    class M,D,E,F pass
+    class M,D,E,F,G pass
     class A,B,C wait
 ```
 
-**Solid arrows** show the successful manual path. **Dotted arrows** show the proposed trigger path. The relay connected to Smee and reported a local Jenkins target. A push-triggered build remains unverified.
+GitHub received HTTP 200 from Smee. Jenkins returned HTTP 405 during forwarding and logged an unknown content type. The next check is a new push that starts Jenkins automatically and builds the same revision.
 
 <details>
 <summary>Build screenshots and the Docker permission fix</summary>
