@@ -1,0 +1,31 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: trustissues-require-signed-images
+  annotations:
+    policies.kyverno.io/title: Require signed TrustIssues images
+    policies.kyverno.io/category: Software Supply Chain
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-trustissues-release
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - trustissues
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/junaidnox/trustissues-*:*"
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: https://github.com/junaidnox/trust-issues/.github/workflows/security-supply-chain.yml@refs/heads/main
