@@ -75,7 +75,47 @@ The Docker client was installed, but the Jenkins account lacked permission to us
 
 </details>
 
-## 04 · Planned application pipeline
+<details>
+<summary>Jenkins job status for the manual environment check</summary>
+
+![TrustIssues Environment Test with successful build 1](https://github.com/user-attachments/assets/8ad84c36-8679-4337-a63f-3cb199095657)
+
+</details>
+
+## 04 · Voting application on EC2
+
+The lab uses Docker’s [Example Voting App at revision 63e9150](https://github.com/dockersamples/example-voting-app/tree/63e9150ca17af4ed05880d4245e486481f73fcb4). I ran the five services manually with Docker Compose before connecting the application to Jenkins.
+
+### How a vote reaches the dashboard
+
+```mermaid
+flowchart TD
+  V[Python voting page] -->|Queues a vote| R[(Redis)]
+  R -->|Delivers vote| W[.NET worker]
+  W -->|Stores choice| P[(PostgreSQL)]
+  P -->|Returns counts| N[Node.js results page]
+```
+
+Jenkins already occupied port 8080. In a separate Compose file, I mapped the voting page to `127.0.0.1:5000` and results to `127.0.0.1:5001` for access through SSH. I removed the Node.js debugger port and started the results service with `node server.js`.
+
+| Check | Observation |
+| --- | --- |
+| Container status | All five services were running. Vote, Redis and PostgreSQL reported healthy. |
+| Storage | Compose created the db-data volume. Persistence across restarts still needs testing. |
+| Results page | The page displayed **No votes yet**. The equal split is the default display before the first vote. |
+
+![Compose status showing five running services and local port mappings](https://github.com/user-attachments/assets/a9997b25-995e-4758-9fac-3912af355630)
+
+<details>
+<summary>Results before the first vote</summary>
+
+![Cats and Dogs each show 50 percent while the counter says No votes yet](https://github.com/user-attachments/assets/8645d18b-8a24-4b21-bf21-9641034b54fe)
+
+</details>
+
+**Next check:** Cast one vote in an empty poll and verify that the results page shows one vote and 100% for the selected option.
+
+## 05 · Planned application pipeline
 
 The first build tested the environment. The following stages still need verification with the application.
 
