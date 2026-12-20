@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: trustissues-lab-data
+spec:
+  storageClassName: ""
+  capacity: {storage: 1Gi}
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  hostPath: {path: /data/trustissues-lab, type: DirectoryOrCreate}
+  claimRef: {name: db-data, namespace: trustissues}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: db-data}
+spec:
+  storageClassName: ""
+  volumeName: trustissues-lab-data
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}
