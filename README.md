@@ -1,10 +1,173 @@
-# TrustIssues
+<h1 align="center">TrustIssues</h1>
+<p align="center"><strong>Because production has trust issues.</strong></p>
+<p align="center">A cloud security lab by Muhammad Junaid · AWS EC2 · Docker Compose · Jenkins</p>
 
-> Because production has trust issues.
+[See the experiment](#the-5050-trap) · [Follow a vote](#follow-a-vote) · [Run the lab](#run-the-lab) · [Inspect the pipeline](#what-jenkins-verified) · [View the roadmap](#next-experiments)
 
-A cloud security project exploring secure software delivery, container authenticity, Kubernetes policy enforcement, and application reliability on AWS.
+## Five containers disappeared. Did the votes survive?
 
-## 01 · EC2 and Docker setup
+**Both votes survived.** I removed the entire running application on one EC2 server, kept its database volume, and brought the five services back. PostgreSQL returned the same counts. The application went offline during the test.
+
+| Application | Storage | Automation |
+| :--- | :--- | :--- |
+| **5 services** running on EC2 | **2 of 2 votes** retained | **3 Dockerfiles** found by Jenkins |
+| [Compose configuration](application/docker-compose.yml) | [Database check](#replace-the-containers-keep-the-votes) | [Jenkinsfile](Jenkinsfile) |
+
+## The 50/50 trap
+
+These two dashboards show identical percentages. Only one represents a tie.
+
+| Before anyone voted | After two browser sessions voted |
+| :---: | :---: |
+| ![Empty poll showing the default equal split](https://github.com/user-attachments/assets/8645d18b-8a24-4b21-bf21-9641034b54fe) | ![Two votes split equally between Cats and Dogs](https://github.com/user-attachments/assets/ded81ca7-01d3-4d8c-bc6d-6cdd3572e24d) |
+| **No votes yet** | **2 votes** |
+
+I picked **Cats** in one browser session, then **Dogs** in a separate Incognito session. The Cats share went from 100% to 50%. A test that checked only the final percentages could pass on an empty database. That’s why the count matters.
+
+<details>
+<summary>See the two choices and the first result</summary>
+
+| First selection | First result |
+| --- | --- |
+| ![Cats selected](https://github.com/user-attachments/assets/72f19012-85ae-4d0d-9c46-9f35bfc4d8ef) | ![Cats at 100 percent](https://github.com/user-attachments/assets/306eb4f6-7966-4d80-8824-ad65c02d8a61) |
+
+![Dogs selected in a second browser session](https://github.com/user-attachments/assets/fce51b45-2438-49b0-8219-dec0e69c5f82)
+
+</details>
+
+## Follow a vote
+
+The voting page hands off each choice to a queue (a temporary waiting line). A background worker takes the choice from the queue and saves it. The results page reads the totals from the database.
+
+```mermaid
+sequenceDiagram
+    participant V as Vote · Python
+    participant Q as Redis
+    participant W as Worker · .NET
+    participant D as PostgreSQL
+    participant R as Results · Node.js
+    V->>Q: Queue Cats
+    W->>Q: Request next vote
+    Q-->>W: Cats
+    W->>D: Save choice
+    R->>D: Read totals
+    D-->>R: Cats 1 · Dogs 0
+    Note over D,R: After the second vote
+    R->>D: Read totals again
+    D-->>R: Cats 1 · Dogs 1
+```
+
+Explore the source in order of execution · [Voting page](application/vote/app.py) → [Worker](application/worker/Program.cs) → [Results server](application/result/server.js)
+
+## Replace the containers, keep the votes
+
+The database container and its data have different lifetimes. A **named volume** is a storage location Docker can reconnect to a replacement container.
+
+```mermaid
+flowchart TD
+    A[Original PostgreSQL container] -->|Writes two votes| V[(db-data volume)]
+    A -->|Compose down| B[Five containers removed]
+    B -->|Compose up| C[New PostgreSQL container]
+    V -->|Same volume mounted again| C
+    C --> D[Two votes recovered]
+    classDef keep fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    classDef stop fill:#ffedd5,stroke:#c2410c,color:#7c2d12
+    class V,D keep
+    class B stop
+```
+
+| Database value | Before removal | After recreation |
+| --- | ---: | ---: |
+| `a` | 1 | 1 |
+| `b` | 1 | 1 |
+| **Total** | **2** | **2** |
+
+**Test scope.** The same EC2 host and disk remained available. This experiment leaves backup recovery, disk failure and continuous availability untested.
+
+## Run the lab
+
+Use a disposable Linux environment with Git, Docker Engine and Compose v2. The sample uses development credentials. Keep it local and use test data.
+
+```bash
+git clone https://github.com/junaidnox/trust-issues.git
+cd trust-issues/application
+sudo docker compose up -d --build --wait
+sudo docker compose ps
+```
+
+Open [Vote](http://127.0.0.1:5000) and [Results](http://127.0.0.1:5001). For a remote host, forward both ports over SSH first. Cast one vote in each of two separate browser sessions.
+
+<details>
+<summary>Reproduce the database check on a disposable stack</summary>
+
+Run these steps from the same application directory. This interrupts the lab while Compose replaces the containers. Leave the volume intact and avoid new votes between queries.
+
+```bash
+count_votes() {
+  sudo docker compose exec -T db psql -U postgres -d postgres \
+    -c 'SELECT vote, COUNT(*) FROM votes GROUP BY vote ORDER BY vote;'
+}
+count_votes &&
+sudo docker compose down &&
+sudo docker compose up -d --wait &&
+count_votes
+```
+
+Compare both groups before and after. A fresh checkout may use a different Compose project name and therefore a different volume from an earlier experiment.
+
+</details>
+
+<details>
+<summary>Inspect the EC2 deployment and networking choices</summary>
+
+Jenkins used port 8080. I moved the voting and results pages to ports 5000 and 5001, bound both to the host’s loopback address (local access only), and used SSH forwarding from my laptop. I removed the published Node.js debugger port and ran the results server with `node server.js`.
+
+![Compose status showing five services and both loopback bindings](https://github.com/user-attachments/assets/a9997b25-995e-4758-9fac-3912af355630)
+
+</details>
+
+## What Jenkins verified
+
+| Job | How it started | Evidence |
+| --- | --- | --- |
+| `TrustIssues-Environment-Test` | Manual | Build #1 ran the Docker sample container in a **4.2-second** job. |
+| `TrustIssues-CICD` | Manual | Jenkins fetched [revision c5af5db](https://github.com/junaidnox/trust-issues/commit/c5af5db4a743b1fc11820790f24b2eb3f7104042) from `origin/main` and found the Vote, Worker and Result Dockerfiles. |
+
+The application deployment above used Compose manually. The Jenkins checkout verifies the source layout. The next milestone is an automatic build from a GitHub push.
+
+```mermaid
+flowchart TD
+    A[GitHub push] -. Delivery pending .-> B[Smee relay]
+    B -. Forwarding configured .-> C[Jenkins webhook]
+    C -. Trigger pending .-> D[Checkout job]
+    M[Manual start] --> D
+    D --> E[Read main and record revision]
+    E --> F[Check three Dockerfiles]
+    classDef pass fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef wait fill:#fef3c7,stroke:#b45309,color:#78350f
+    class M,D,E,F pass
+    class A,B,C wait
+```
+
+**Solid arrows** show the successful manual path. **Dotted arrows** show the proposed trigger path. The relay connected to Smee and reported a local Jenkins target. A push-triggered build remains unverified.
+
+<details>
+<summary>Build screenshots and the Docker permission fix</summary>
+
+The Jenkins account could run the Docker client but could not reach Docker Engine through `/var/run/docker.sock`. Adding the account to the Docker group and restarting Jenkins let the job run `hello-world`.
+
+**Security trade-off.** This lab runner has root-equivalent host access through Docker. Keep untrusted builds off it. A separate, isolated build agent is a future improvement.
+
+![Jenkins environment check completed in 4.2 seconds](https://github.com/user-attachments/assets/a9bd8dcb-f31e-404c-87ad-93f6838d0c27)
+
+| Before the first job | Successful environment test |
+| --- | --- |
+| ![Initial Jenkins dashboard](https://github.com/user-attachments/assets/0ea9b9f0-9009-4a82-aa40-97fb9f2f72b6) | ![Environment test status](https://github.com/user-attachments/assets/8ad84c36-8679-4337-a63f-3cb199095657) |
+
+</details>
+
+<details>
+<summary>Host specifications and original setup checks</summary>
 
 The lab runs on one AWS EC2 instance with Ubuntu 24.04.5 LTS, 2 vCPUs, 7.6 GiB of RAM and a 96 GiB root filesystem. Git 2.43.0 was already installed.
 
@@ -26,7 +189,7 @@ The service reported `active`. The client and server both reported version 29.1.
 Pasting the service command twice on one line joined `docker` and `sudo`. The service manager looked for `dockersudo.service`. Running the command once on its own line fixed the error.
 
 
-## 02 · Docker cleanup and Java verification
+### Docker cleanup and Java verification
 
 After reconnecting to EC2, `sudo docker images` listed `hello-world:latest`. Both `sudo docker ps` and `sudo docker ps -a` returned only column headers. `sudo docker system df` confirmed one image, zero containers, zero volumes and no build cache. This matches the expected effect of `--rm`.
 
@@ -38,121 +201,20 @@ After reconnecting to EC2, `sudo docker images` listed `hello-world:latest`. Bot
 
 The runtime and compiler match.
 
-
-## 03 · First Jenkins build
-
-**Build #1 passed in 4.2 seconds.** An administrator started the job manually. Jenkins ran the commands as the Linux account `jenkins` in its own workspace (the folder assigned to this job).
-
-```mermaid
-flowchart TD
-  A[Manual start] --> B[Verify Environment]
-  B --> C[Verify Docker]
-  C --> D[Run Container]
-  D --> E[Success in 4.2 seconds]
-  style E fill:#d1fae5,color:#064e3b,stroke:#059669
-```
-
-| Stage | What the console confirmed |
-| --- | --- |
-| Verify Environment | `whoami` returned `jenkins`. Git 2.43.0 and OpenJDK 21.0.13.1 were available. |
-| Verify Docker | The Docker client and server both reported 29.1.3. |
-| Run Container | `docker run --rm hello-world` printed `Hello from Docker!` and the job ended with `Finished: SUCCESS`. |
-
-### Why the first Docker check failed
-
-The Docker client was installed, but the Jenkins account lacked permission to use `/var/run/docker.sock` (the local connection to Docker Engine). Adding the account to the Docker group and restarting Jenkins fixed the error. The successful container run verified the fix inside a job.
-
-**Lab limitation.** Docker group membership gives the runner root-equivalent access to the host. Only trusted jobs belong on this runner.
-
-### Build evidence
-
-![Jenkins Build Time Trend showing a green check for build 1 and a duration of 4.2 seconds](https://github.com/user-attachments/assets/a9bd8dcb-f31e-404c-87ad-93f6838d0c27)
-
-<details>
-<summary>Initial Jenkins 2.580.3 dashboard before the first job</summary>
-
-![Empty Jenkins dashboard with two idle executors](https://github.com/user-attachments/assets/0ea9b9f0-9009-4a82-aa40-97fb9f2f72b6)
-
 </details>
 
-<details>
-<summary>Jenkins job status for the manual environment check</summary>
+## Next experiments
 
-![TrustIssues Environment Test with successful build 1](https://github.com/user-attachments/assets/8ad84c36-8679-4337-a63f-3cb199095657)
-
-</details>
-
-## 04 · Voting application on EC2
-
-The lab uses Docker’s [Example Voting App at revision 63e9150](https://github.com/dockersamples/example-voting-app/tree/63e9150ca17af4ed05880d4245e486481f73fcb4). I ran the five services manually with Docker Compose before connecting the application to Jenkins.
-
-### How a vote reaches the dashboard
-
-```mermaid
-flowchart TD
-  V[Python voting page] -->|Queues a vote| R[(Redis)]
-  R -->|Delivers vote| W[.NET worker]
-  W -->|Stores choice| P[(PostgreSQL)]
-  P -->|Returns counts| N[Node.js results page]
-```
-
-Jenkins already occupied port 8080. In a separate Compose file, I mapped the voting page to `127.0.0.1:5000` and results to `127.0.0.1:5001` for access through SSH. I removed the Node.js debugger port and started the results service with `node server.js`.
-
-| Check | Observation |
+| Question | Evidence needed |
 | --- | --- |
-| Container status | All five services were running. Vote, Redis and PostgreSQL reported healthy. |
-| Storage | Compose created the db-data volume. Vote totals survived container replacement. |
-| Results page | The page displayed **No votes yet**. The equal split is the default display before the first vote. |
+| Can one push start a build? | A GitHub delivery and an automatically triggered Jenkins run with the same commit ID. |
+| Can a failing test stop publication? | A failed unit test, a skipped image push and a passing rerun. |
+| Can a browser confirm the vote count? | Selenium reports for the empty poll, first vote and two-vote tie. |
+| Can the app recover and scale? | Minikube recovery time and Grafana graphs under matching Locust workloads, with and without autoscaling. |
+| Can the cluster reject an unsigned image? | A software component inventory, a signed release and a recorded Kyverno admission decision. |
 
-![Compose status showing five running services and local port mappings](https://github.com/user-attachments/assets/a9997b25-995e-4758-9fac-3912af355630)
+## Credits
 
-<details>
-<summary>Results before the first vote</summary>
+Docker’s [Example Voting App](https://github.com/dockersamples/example-voting-app/tree/63e9150ca17af4ed05880d4245e486481f73fcb4) supplies the application code. Its [original license](application/LICENSE) is included.
 
-![Cats and Dogs each show 50 percent while the counter says No votes yet](https://github.com/user-attachments/assets/8645d18b-8a24-4b21-bf21-9641034b54fe)
-
-</details>
-
-### Manual voting test
-
-The first browser session selected Cats. The dashboard showed 100% Cats. A second session in Chrome Incognito selected Dogs. The dashboard then showed **2 votes** split equally. The count distinguishes this result from the empty dashboard, which also displayed 50/50.
-
-| Selection | Dashboard |
-| --- | --- |
-| ![Cats selected](https://github.com/user-attachments/assets/72f19012-85ae-4d0d-9c46-9f35bfc4d8ef) | ![Cats 100%, Dogs 0%](https://github.com/user-attachments/assets/306eb4f6-7966-4d80-8824-ad65c02d8a61) |
-| ![Dogs selected in Incognito](https://github.com/user-attachments/assets/fce51b45-2438-49b0-8219-dec0e69c5f82) | ![Two votes split equally](https://github.com/user-attachments/assets/ded81ca7-01d3-4d8c-bc6d-6cdd3572e24d) |
-
-### Did both votes survive container replacement?
-
-**Yes.** I queried PostgreSQL, removed all five containers and both networks with Compose, kept the named volume, then recreated the services on the same EC2 host. The new PostgreSQL container reused the existing data.
-
-| PostgreSQL vote code | Before removal | After recreation |
-| --- | ---: | ---: |
-| a | 1 | 1 |
-| b | 1 | 1 |
-| **Total** | **2** | **2** |
-
-The same query ran before and after the test.
-
-```sql
-SELECT vote, COUNT(*) FROM votes GROUP BY vote;
-```
-
-The check verified vote totals across container replacement. It did not test recovery from disk loss or uninterrupted availability. The application was offline during recreation.
-
-## 05 · Planned application pipeline
-
-The first build tested the environment. The following stages still need verification with the application.
-
-```mermaid
-flowchart TD
-  A[GitHub push] -->|Webhook| B[Jenkins checkout]
-  B --> C[Build and unit tests]
-  C --> D[Publish images to Docker Hub]
-  D --> E[Selenium tests on a temporary deployment]
-  E -->|Tests pass| F[Deploy to Minikube]
-  G[Locust traffic] --> F
-  F --> H[Prometheus metrics]
-  H --> I[Grafana dashboards]
-  I --> J[Save results and clean up]
-```
+My work covers the EC2 environment, Compose networking changes, Jenkins integration, test design and documented results.
