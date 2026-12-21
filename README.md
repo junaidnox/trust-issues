@@ -1,6 +1,6 @@
 <h1 align="center">TrustIssues</h1>
 <p align="center"><strong>Because production has trust issues.</strong></p>
-<p align="center">A cloud security lab by Muhammad Junaid · AWS EC2 · Docker Compose · Jenkins</p>
+<p align="center">A cloud security lab by Muhammad Junaid · AWS EC2 · Jenkins · Docker · Minikube · Prometheus · Grafana</p>
 
 [See the experiment](#the-5050-trap) · [Follow a vote](#follow-a-vote) · [Run the lab](#run-the-lab) · [Inspect the pipeline](#what-jenkins-verified) · [View the roadmap](#next-experiments)
 
@@ -14,8 +14,13 @@
 | CI quality gate | Complete | Jenkins build #5 passed 12 tests with zero failures. |
 | Container build | Complete | Jenkins Buildx run #4 built Vote, Result and Worker images from one commit. |
 | Supply-chain controls | Implemented | SBOM, Trivy, Cosign and GHCR release workflows are in .github/workflows. |
-| Kubernetes admission | Implemented | Kyverno policies enforce non-root workloads and signed images in security/policies. |
-| Kubernetes and Grafana run | Pending evidence | The manifests and lab scripts are ready, but the EC2 browser session and hosted runner must be available for a measured run. |
+| Kubernetes admission | Implemented | Kyverno policies define requirements for non-root workloads and signed images in security/policies. |
+| Docker Hub | Published | Vote, Result and Worker pushed to aflatoon985 with tag 9eab23c1a659. |
+| Kubernetes and Grafana | Measured | Build #10 handled 68,520 requests with zero Locust failures. Ready Vote replicas went from one to three and back to one. |
+| GitHub webhook | Verified | Redelivery of push fd8d303 triggered Jenkins #11. It passed in 44 seconds. |
+| Cleanup | Deferred | Resources remain available for the live demo. |
+
+[Measured results and screenshot checklist](docs/lab-evidence.md)
 
 Start with [security controls](security/README.md), [Kyverno policies](security/policies/), [Kubernetes manifests](k8s/), and the [lab runbook](LAB.md).
 
@@ -170,13 +175,13 @@ The legacy builder left the Worker platform argument empty. After installing Doc
 | --- | --- | --- |
 | `7dca61d89dcc` | `8fb01a6eea56` | `ad9a6f9e7345` |
 
-Compose deployment was manual. Publishing these images is still pending.
+The initial Compose deployment was manual. Jenkins subsequently published all three application images to Docker Hub.
 
 ```mermaid
 flowchart TD
     A[GitHub push] -->|HTTP 200| B[Smee relay]
-    B -. HTTP 405 .-> C[Jenkins webhook]
-    C -. Trigger pending .-> D[Build job]
+    B --> C[EC2 relay forwards signed JSON]
+    C --> D[Jenkins webhook starts CI]
     M[Manual start] --> D
     D --> E[Read main and record revision]
     E --> F[Check three Dockerfiles]
@@ -187,7 +192,7 @@ flowchart TD
     class A,B,C wait
 ```
 
-GitHub received HTTP 200 from Smee. Jenkins returned HTTP 405 during forwarding and logged an unknown content type. The next check is a new push that starts Jenkins automatically and builds the same revision.
+The original relay returned HTTP 405 from Jenkins. The revised EC2 forwarder sent the JSON body with GitHub event and signature headers. Jenkins returned HTTP 200, found fd8d303 on main and started build #11. Push builds default to CI only. For the measured deployment, build #10 used HUB=aflatoon985, DEPLOY=true and CLEAN=false.
 
 <details>
 <summary>Build screenshots and the Docker permission fix</summary>
@@ -243,13 +248,9 @@ The runtime and compiler match.
 
 ## Next experiments
 
-| Question | Evidence needed |
-| --- | --- |
-| Can one push start a build? | A GitHub delivery and an automatically triggered Jenkins run with the same commit ID. |
-| Can a failing test stop publication? | A failed unit test, a skipped image push and a passing rerun. |
-| Can a browser confirm the vote count? | Selenium reports for the empty poll, first vote and two-vote tie. |
-| Can the app recover and scale? | Minikube recovery time and Grafana graphs under matching Locust workloads, with and without autoscaling. |
-| Can the cluster reject an unsigned image? | A software component inventory, a signed release and a recorded Kyverno admission decision. |
+- After the demo, verify delayed cleanup and record remaining storage and image tags.
+- Repeat the matched load trials to measure run-to-run variation.
+- Separately verify signed releases and Kyverno admission decisions before claiming enforcement.
 
 ## Credits
 
